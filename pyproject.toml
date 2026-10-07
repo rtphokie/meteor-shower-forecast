@@ -1,6 +1,6 @@
 [project]
 name = "meteor-shower-forecast"
-version = "0.1.0"
+version = "0.2.0"
 description = "Realistic per-location meteor-shower rate estimates from Bortle class and radiant altitude"
 readme = "README.md"
 license = "MIT"

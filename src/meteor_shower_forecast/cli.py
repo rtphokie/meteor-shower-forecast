@@ -157,6 +157,8 @@ def main(argv: list[str] | None = None) -> None:
         for s in SHOWERS:
             if s.has_rate_data:
                 zhr_str = f"ZHR {s.peak_zhr:.0f}"
+                if s.decay_rate_estimated:
+                    zhr_str += " (estimated decay rate)"
             elif s.peak_zhr is not None:
                 zhr_str = f"ZHR {s.peak_zhr:.0f}, but no rate estimate (no decay-rate data)"
             else:

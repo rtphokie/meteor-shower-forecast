@@ -22,13 +22,24 @@ scripts/build_shower_catalog.py -- edit that script's IMO_WORKING_LIST /
 GMN_DECAY_RATES tables, not the CSV, and rerun it.
 
 Neither IMO's calendar nor the IAU MDC publishes activity decay rates
-(how fast ZHR rises/falls around peak), so a rate estimate is only
-possible for a shower with all of ZHR, population index, AND decay-rate
-data -- see ShowerDef.has_rate_data. Real decay rates, for 21 showers
-with a credible per-shower fit, come from the Global Meteor Network's
-operational flux-monitoring data (github.com/CroatianMeteorNetwork/RMS,
-share/flux_showers.csv) -- see scripts/build_shower_catalog.py's
-docstring for the exact file section and citation.
+(how fast ZHR rises/falls around peak), so a rate estimate needs all of
+ZHR, population index, AND decay-rate data -- see ShowerDef.has_rate_data.
+Decay rates come from, in order of preference (recorded per shower as
+ShowerDef.decay_source):
+
+  - "gmn": the Global Meteor Network's operational flux-monitoring data
+    (github.com/CroatianMeteorNetwork/RMS, share/flux_showers.csv), 21
+    showers with a credible per-shower fit.
+  - "jenniskens1994": Jenniskens, P. 1994, A&A 287, 990-1013, "Meteor
+    stream activity I. The annual streams" -- measured B values for a
+    few minor showers GMN lacks.
+  - "imo_activity_estimate": estimated from the shower's IMO-listed
+    activity period, calibrated against the GMN-measured minor showers
+    (~1.6x typical error) -- an approximation, not a measurement.
+
+Only the variable/outburst-only showers (no baseline ZHR) remain
+without a rate estimate. See scripts/build_shower_catalog.py's docstring
+for exact sources, method, and citations.
 
 Radiant RA/Dec are fixed at their peak-epoch position (not drift-corrected
 day by day) -- adequate for judging whether a radiant is above the horizon
@@ -57,13 +68,21 @@ class ShowerDef:
     population_index: float | None = None
     b_rise: float | None = None
     b_decline: float | None = None
+    decay_source: str | None = None  # "gmn", "jenniskens1994", or "imo_activity_estimate"
+
+    @property
+    def decay_rate_estimated(self) -> bool:
+        """True if b_rise/b_decline are estimated from the shower's IMO
+        activity period rather than measured -- see
+        scripts/build_shower_catalog.py's estimate_decay_from_activity.
+        """
+        return self.decay_source == "imo_activity_estimate"
 
     @property
     def has_rate_data(self) -> bool:
         """False if any of ZHR/population-index/decay-rate is missing --
-        a rate estimate needs all four, not just a ZHR (see catalog.py's
-        module docstring: most IMO-listed showers have a real ZHR but no
-        published decay rate).
+        a rate estimate needs all four, not just a ZHR. In practice only
+        the variable/outburst-only showers (no baseline ZHR) lack one.
         """
         return None not in (self.peak_zhr, self.population_index, self.b_rise, self.b_decline)
 
@@ -92,6 +111,7 @@ def _load() -> list[ShowerDef]:
                     population_index=float(row["population_index"]) if row["population_index"] else None,
                     b_rise=float(row["b_rise"]) if row["b_rise"] else None,
                     b_decline=float(row["b_decline"]) if row["b_decline"] else None,
+                    decay_source=row["decay_source"] or None,
                 )
             )
     return showers
@@ -100,14 +120,24 @@ def _load() -> list[ShowerDef]:
 SHOWERS = _load()
 
 
+_GREEK_LETTERS = {
+    "α": "alpha", "β": "beta", "γ": "gamma", "δ": "delta", "ε": "epsilon", "ϵ": "epsilon",
+    "ζ": "zeta", "η": "eta", "θ": "theta", "ι": "iota", "κ": "kappa", "λ": "lambda",
+    "μ": "mu", "ν": "nu", "ξ": "xi", "ο": "omicron", "π": "pi", "ρ": "rho", "σ": "sigma",
+    "τ": "tau", "υ": "upsilon", "φ": "phi", "χ": "chi", "ψ": "psi", "ω": "omega",
+}
+
+
 def _normalize(s: str) -> str:
-    return re.sub(r"[-\s]+", " ", s.strip().lower())
+    s = "".join(_GREEK_LETTERS.get(c, c) for c in s.strip().lower())
+    return re.sub(r"[-\s]+", " ", s)
 
 
 def find_shower(name: str) -> ShowerDef:
     """Look up a shower by (in order): exact IAU code, exact name, unambiguous
-    name prefix, or unambiguous substring (hyphen/space-insensitive, so e.g.
-    "Delta Aquariids" matches "Southern delta-Aquariids").
+    name prefix, or unambiguous substring (hyphen/space-insensitive, with
+    Greek letters spelled out, so e.g. "Delta Aquariids" matches "Southern
+    delta-Aquariids" and "ε-Geminids" matches "epsilon-Geminids").
     """
     needle = name.strip().lower()
 

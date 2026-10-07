@@ -46,9 +46,27 @@ practice, work using this data should credit:
     2322-2339.
 
 Only 21 of these 38 showers have a credible (non-placeholder) GMN decay
-rate -- see GMN_DECAY_RATES. The rest get real ZHR/population-index/
-radiant/activity data but no rate estimate (nothing to build a decay
-curve from).
+rate -- see GMN_DECAY_RATES. For the rest, decay rates come from (in
+order of preference; the source is recorded per shower in the CSV's
+decay_source column):
+
+  1. JENNISKENS_1994_DECAY_RATES -- measured B values for minor annual
+     showers from the paper GMN's NASA-MEO set itself largely derives
+     from (several entries there match it exactly):
+       Jenniskens, P. 1994, "Meteor stream activity I. The annual
+         streams", Astronomy & Astrophysics 287, 990-1013.
+     Transcribed from the Dutch Meteor Society's abridged edition of its
+     data table; verify against Table 3 of the original before citing.
+  2. An estimate from the shower's IMO activity period (IMO_ACTIVITY,
+     the "Activity" column of the same IMO Table 5) -- see
+     estimate_decay_from_activity(). It assumes ZHR has decayed to a
+     fixed absolute level at the listed activity limits, calibrated
+     against the GMN-measured minor showers below. This is an
+     approximation (median error ~0.2 dex, i.e. ~1.6x, against GMN in
+     leave-one-out testing), not a measurement.
+
+The variable/outburst-only showers (ZHR "Var") have no baseline ZHR to
+decay from, so they still get no rate estimate.
 
 Per the IAU MDC's own citation request, work using its parent-body data
 should also cite:
@@ -64,7 +82,10 @@ from __future__ import annotations
 
 import csv
 import importlib.util
+import math
+import statistics
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -180,6 +201,50 @@ GMN_DECAY_RATES = {
     "DSX": (0.063, 0.167),
 }
 
+# Single symmetric B per code, from Jenniskens 1994 (see module docstring)
+# -- only for showers GMN_DECAY_RATES lacks. Puppid-Velids (B=0.034 there)
+# is deliberately omitted: Jenniskens' PUP is a broader complex (ZHR 4.5,
+# max at 251 deg) than IMO's (ZHR 10, 255 deg is a radiant reference date
+# only), so his slope doesn't fit IMO's peak.
+JENNISKENS_1994_DECAY_RATES = {
+    "EGE": 0.082,
+    "ACE": 0.18,
+}
+
+# Activity period (start, end) as (month, day) per code, transcribed from
+# the "Activity" column of the same IMO Table 5. Start before the peak
+# month means the previous year (QUA); end before it, the next (COM).
+IMO_ACTIVITY = {
+    "QUA": ((12, 28), (1, 12)), "GUM": ((1, 10), (1, 22)), "ACE": ((1, 31), (2, 20)),
+    "LYR": ((4, 14), (4, 30)), "PPU": ((4, 15), (4, 28)), "ETA": ((4, 19), (5, 28)),
+    "ELY": ((5, 5), (5, 14)), "ARI": ((5, 14), (6, 24)), "JBO": ((6, 22), (7, 2)),
+    "JPE": ((7, 1), (7, 20)), "GDR": ((7, 25), (7, 31)), "CAP": ((7, 3), (8, 15)),
+    "SDA": ((7, 12), (8, 23)), "ERI": ((7, 31), (8, 19)), "PER": ((7, 17), (8, 24)),
+    "KCG": ((8, 3), (8, 28)), "AUR": ((8, 28), (9, 5)), "SPE": ((9, 5), (9, 21)),
+    "SLY": ((9, 10), (10, 8)), "DSX": ((9, 20), (10, 6)), "OCT": ((10, 5), (10, 6)),
+    "DRA": ((10, 6), (10, 10)), "EGE": ((10, 14), (10, 27)), "ORI": ((10, 2), (11, 7)),
+    "LMI": ((10, 19), (10, 27)), "STA": ((9, 20), (11, 20)), "NTA": ((10, 20), (12, 10)),
+    "LEO": ((11, 6), (11, 30)), "AMO": ((11, 15), (11, 25)), "NOO": ((11, 14), (12, 6)),
+    "PHO": ((11, 20), (12, 5)), "AND": ((11, 12), (12, 10)), "PUP": ((12, 1), (12, 15)),
+    "MON": ((12, 1), (12, 19)), "HYD": ((12, 3), (12, 20)), "GEM": ((12, 4), (12, 20)),
+    "URS": ((12, 17), (12, 26)), "COM": ((12, 4), (1, 30)),
+}
+
+# Calibrate estimate_decay_from_activity only against GMN showers of
+# comparable strength to the ones it's used for (all ZHR <= 10): major
+# showers' IMO activity limits trace a broad low-level background (e.g.
+# Perseids) rather than the core peak GMN's B fits.
+CALIBRATION_MAX_ZHR = 10.0
+
+# Floor on a side's peak-to-limit span, in days: a shower whose listed
+# activity ends the same day it peaks (OCT) would otherwise get an
+# arbitrarily steep, timing-noise-dominated slope.
+MIN_ACTIVITY_SIDE_DAYS = 1.0
+
+DECAY_SOURCE_GMN = "gmn"
+DECAY_SOURCE_JENNISKENS = "jenniskens1994"
+DECAY_SOURCE_ESTIMATED = "imo_activity_estimate"
+
 
 def _download(url: str, dest: Path) -> None:
     if dest.exists():
@@ -223,15 +288,81 @@ def _parent_bodies_by_code(mdc_rows: list[list[str]]) -> dict[str, str]:
     return result
 
 
+def _activity_sides_days(code: str, peak_dt: datetime) -> tuple[float, float]:
+    """(days from activity start to peak, days from peak to activity end),
+    with the listed start/end dates taken as whole days (start at 00:00
+    UTC, end at 24:00 UTC), each floored at MIN_ACTIVITY_SIDE_DAYS.
+    """
+    (sm, sd), (em, ed) = IMO_ACTIVITY[code]
+    start_year = peak_dt.year - 1 if sm > peak_dt.month else peak_dt.year
+    end_year = peak_dt.year + 1 if em < peak_dt.month else peak_dt.year
+    start = datetime(start_year, sm, sd, tzinfo=timezone.utc)
+    end = datetime(end_year, em, ed, tzinfo=timezone.utc) + timedelta(days=1)
+    rise = (peak_dt - start).total_seconds() / 86400
+    decline = (end - peak_dt).total_seconds() / 86400
+    return max(rise, MIN_ACTIVITY_SIDE_DAYS), max(decline, MIN_ACTIVITY_SIDE_DAYS)
+
+
+def calibrate_activity_edge_log_zhr(peaks: dict[str, tuple[datetime, float | None]]) -> float:
+    """log10 of the ZHR a shower has decayed to at its IMO activity limits,
+    per the GMN-measured showers: the median, over both sides of every
+    GMN shower with ZHR <= CALIBRATION_MAX_ZHR, of
+    log10(peak ZHR) - B * (days from peak to limit).
+
+    An absolute edge level (rather than a fixed fraction of peak) fit GMN's
+    rates better in leave-one-out testing -- IMO's limits mark where a
+    shower stops being detectable, which depends on its absolute rate.
+    """
+    samples = []
+    for code, (bp, bm) in GMN_DECAY_RATES.items():
+        peak_dt, zhr = peaks[code]
+        if zhr is None or zhr > CALIBRATION_MAX_ZHR:
+            continue
+        rise, decline = _activity_sides_days(code, peak_dt)
+        samples += [math.log10(zhr) - bp * rise, math.log10(zhr) - bm * decline]
+    return statistics.median(samples)
+
+
+def estimate_decay_from_activity(
+    code: str, peak_dt: datetime, zhr: float, edge_log_zhr: float
+) -> tuple[float, float]:
+    """(b_rise, b_decline) such that ZHR decays from `zhr` at peak to
+    10**edge_log_zhr at the IMO-listed activity limits on each side.
+    """
+    rise, decline = _activity_sides_days(code, peak_dt)
+    drop = math.log10(zhr) - edge_log_zhr
+    return round(drop / rise, 3), round(drop / decline, 3)
+
+
+def _decay_rates(
+    code: str, peak_dt: datetime, zhr: float | None, edge_log_zhr: float
+) -> tuple[float | None, float | None, str]:
+    if code in GMN_DECAY_RATES:
+        return (*GMN_DECAY_RATES[code], DECAY_SOURCE_GMN)
+    if code in JENNISKENS_1994_DECAY_RATES:
+        b = JENNISKENS_1994_DECAY_RATES[code]
+        return b, b, DECAY_SOURCE_JENNISKENS
+    if zhr is None:
+        return None, None, ""
+    return (*estimate_decay_from_activity(code, peak_dt, zhr, edge_log_zhr), DECAY_SOURCE_ESTIMATED)
+
+
 def build() -> None:
     _download(MDC_URL, CACHE_PATH)
     mdc_rows = _parse_mdc_rows(CACHE_PATH)
     parent_bodies = _parent_bodies_by_code(mdc_rows)
 
+    peaks = {
+        code: (astro.date_for_solar_longitude(los_deg, REFERENCE_YEAR), zhr)
+        for _, _, code, los_deg, _, _, zhr in IMO_WORKING_LIST
+    }
+    edge_log_zhr = calibrate_activity_edge_log_zhr(peaks)
+    print(f"activity-limit ZHR calibrated from GMN minor showers: {10 ** edge_log_zhr:.2f}")
+
     out_rows = []
     for name, iau_number, code, los_deg, ra_deg, dec_deg, zhr in IMO_WORKING_LIST:
-        peak_dt = astro.date_for_solar_longitude(los_deg, REFERENCE_YEAR)
-        b_rise, b_decline = GMN_DECAY_RATES.get(code, (None, None))
+        peak_dt = peaks[code][0]
+        b_rise, b_decline, decay_source = _decay_rates(code, peak_dt, zhr, edge_log_zhr)
         out_rows.append(dict(
             name=name, iau_code=code, iau_number=iau_number,
             radiant_ra_deg=round(ra_deg, 3), radiant_dec_deg=round(dec_deg, 3),
@@ -242,6 +373,7 @@ def build() -> None:
             population_index=IMO_POPULATION_INDEX[code],
             b_rise=b_rise if b_rise is not None else "",
             b_decline=b_decline if b_decline is not None else "",
+            decay_source=decay_source,
         ))
 
     out_rows.sort(key=lambda r: (r["peak_month"], r["peak_day"]))
@@ -250,7 +382,7 @@ def build() -> None:
     fieldnames = [
         "name", "iau_code", "iau_number", "radiant_ra_deg", "radiant_dec_deg",
         "peak_month", "peak_day", "peak_hour_utc", "parent_body",
-        "peak_zhr", "population_index", "b_rise", "b_decline",
+        "peak_zhr", "population_index", "b_rise", "b_decline", "decay_source",
     ]
     with OUT_PATH.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -258,10 +390,12 @@ def build() -> None:
         writer.writerows(out_rows)
 
     with_rate = sum(1 for r in out_rows if r["b_rise"] != "")
+    estimated = sum(1 for r in out_rows if r["decay_source"] == DECAY_SOURCE_ESTIMATED)
     with_parent = sum(1 for r in out_rows if r["parent_body"])
     print(
         f"wrote {len(out_rows)} showers to {OUT_PATH} "
-        f"({with_rate} with a full rate estimate, {with_parent} with a known parent body)"
+        f"({with_rate} with a full rate estimate, {estimated} of those from an "
+        f"estimated decay rate; {with_parent} with a known parent body)"
     )
 
 

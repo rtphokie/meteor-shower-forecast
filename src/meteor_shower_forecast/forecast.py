@@ -32,10 +32,11 @@ project's own earlier coordinate-based Bortle estimation and published
 standalone to PyPI) -- see its README for the data source and accuracy
 caveat.
 
-The catalog (catalog.py) covers the ~38 showers on the IMO Working List,
-but real decay-rate data -- required, alongside ZHR/population index, for
-an actual rate estimate -- only exists for a small, well-observed subset
-(see ShowerDef.has_rate_data). For the rest,
+The catalog (catalog.py) covers the ~38 showers on the IMO Working List.
+A rate estimate needs ZHR, population index, and decay-rate data (see
+ShowerDef.has_rate_data); decay rates are measured for some showers and
+estimated from IMO activity periods for others (ShowerDef.decay_source),
+and the variable/outburst-only showers have no baseline ZHR. For those,
 `zhr_effective`/`limiting_magnitude`/`lm_factor`/`estimated_rate_per_hour`
 are all None; radiant geometry, peak timing, and parent body are still
 reported.
@@ -333,6 +334,11 @@ def estimate_shower_rate(
         return _bail(zhr_effective=None, limiting_magnitude=None, lm_factor=None, estimated_rate_per_hour=None)
 
     zhr_eff = round(effective_zhr(shower.peak_zhr, days_from_peak, shower.b_rise, shower.b_decline), 1)
+    if shower.decay_rate_estimated:
+        notes.append(
+            "activity decay rate is estimated from the shower's IMO activity period, "
+            "not measured -- rates away from the peak are approximate"
+        )
 
     if radiant_alt <= -HORIZON_DIP_DEG:
         notes.append(
