@@ -43,7 +43,7 @@ population index) is transcribed from the
 [International Meteor Organization](https://www.imo.net/)'s Meteor
 Shower Calendar, Table 5, "Working List of Visual Meteor Showers" --
 the set of showers with a real, currently-maintained ZHR behind them.
-publishActivity decay rates -- required, alongside ZHR/population index,
+Activity decay rates -- required, alongside ZHR/population index,
 for an actual rate estimate -- come from the
 [Global Meteor Network](https://globalmeteornetwork.org/flux/)'s
 operational flux-monitoring data (21 showers), Jenniskens (1994,
@@ -55,6 +55,16 @@ Established Showers; per its citation request, work using it should cite
 Jenniskens et al. 2020 (*Planetary and Space Science*, 182, 104821) and
 Jopek & Kanuchova 2017 (*Planetary and Space Science*, 143, 3-6) -- see
 `catalog.py`'s docstring for both citations and exact source editions.
+
+**Daytime showers are out of scope.** This package exists to set
+realistic expectations for what a naked-eye observer will actually see,
+so showers whose radiant sits too close to the Sun to observe -- most of
+which are known only from radar -- are deliberately excluded. That's why
+the additional radar-only showers in Moorhead et al. (2024) (see
+"Radar activity profiles" below) were not added to the catalog, and why
+the activity-profile validation uses nighttime showers only. The
+best-observing-time search likewise only considers moments of
+astronomical darkness.
 
 Runtime dependencies are kept minimal: [`bortlefinder`](https://pypi.org/project/bortlefinder/)
 (coordinates -> Bortle class/SQM, extracted from this project's own
@@ -171,7 +181,7 @@ meteor-shower-forecast --list-showers
 
 ```
 QUA   Quadrantids                      peak 01-04  ZHR 80, parent 2003 EH1
-GUM   gamma-Ursae Minorids             peak 01-18  ZHR 3 (estimated decay rate)
+GUM   gamma-Ursae Minorids             peak 01-18  ZHR 3 (radar activity profile)
 ...
 PPU   pi-Puppids                       peak 04-23  no rate data (variable/outburst shower), parent 26P/Grigg-Skjellerup
 ```
@@ -325,6 +335,8 @@ Details of the estimate:
 
 Every rate estimate for a shower with an estimated decay rate says so
 in its `notes`, and `--list-showers` marks it "(estimated decay rate)".
+Under the `moorhead2024` profile, GUM and NOO use a measured radar
+profile instead (see below).
 
 #### How much the decay rate matters
 
@@ -339,6 +351,59 @@ treated as indistinguishable from the sporadic background. For a ZHR-3
 shower that's `log10(3 / 2) / B` days either side of the peak: about
 +/-7 days at B = 0.026, +/-1.8 days at B = 0.1, and +/-0.7 days at
 B = 0.25. A ~1.6x error in B gives a proportional error in that window.
+
+#### Radar activity profiles (Moorhead et al. 2024)
+
+An alternative activity profile, `moorhead2024` (opt in with
+`profile="moorhead2024"` / `--profile moorhead2024`), replaces the
+log-linear decay for five showers with a shape fitted to 20 years of Canadian Meteor
+Orbit Radar data in
+[Moorhead, Campbell-Brown & Brown (2024)](https://ntrs.nasa.gov/citations/20240005599),
+*The Activity Profiles and Peak Flux of Radar Meteor Showers*, NASA
+Meteoroid Environment Office Report-13. Their type IV generalized
+logistic profile (eq. 11):
+
+```
+g(x) ∝ (e^(-a·x/c) + e^(+b·x/c))^(-c),   x = λ☉ - λ0,   a = k(1-ℓ),  b = k(1+ℓ)
+```
+
+behaves like the log-linear model away from the peak, but `c` rounds off
+the maximum. Several strong showers have a broad peak, not a sharp spike,
+and the log-linear model can't represent that (`c -> 0` recovers it).
+
+| Shower | Radar fit | Why it's used |
+|---|---|---|
+| ARI, SDA | rounded peak (c = 1.51), asymmetric | Strong radar signal (SNR > 15); the shape differs from log-linear |
+| NOO, GUM | Laplace / very broad peak | The loglinear rate is only an IMO-activity estimate; this is a measurement |
+| LYR | symmetric Laplace | GMN's decline (B = 4.62/day) is implausibly steep for an Apr 14-30 shower |
+
+The other ten showers the report shares with this catalog keep their
+loglinear rates. CAP, DSX and STA fits are too uncertain, and QUA, ETA, PER,
+ORI, LMI, GEM and URS broadly agree with GMN. See `MOORHEAD_2024_PROFILES`
+in `scripts/build_shower_catalog.py` for the transcribed Table 3 values.
+
+Only the *shape* comes from radar. CMOR detects much smaller meteoroids
+than the eye, so the profile is normalized to 1 at its peak and centred
+on IMO's visual peak time; the peak ZHR is still IMO's.
+
+The default remains the original model, `profile="loglinear"`, which
+reproduces pre-radar results exactly. The two profiles have been tested
+against 1988-2007 IMO Visual Meteor Database observations; see
+[docs/profile-validation/results.md](docs/profile-validation/results.md).
+In short: the radar profile is clearly better for the Lyrids. For the
+Southern delta-Aquariids, the peak *time* matters more than the shape.
+Applying radar shapes to other showers makes them worse. `shower_zhr_at()` returns
+the model ZHR alone, with no observer geometry or sky brightness, for
+exactly that:
+
+```python
+from datetime import datetime, timezone
+from meteor_shower_forecast import shower_zhr_at
+
+t = datetime(2027, 7, 27, 6, 0, tzinfo=timezone.utc)
+shower_zhr_at("SDA", t)                          # loglinear (default)
+shower_zhr_at("SDA", t, profile="moorhead2024")  # radar profile shape
+```
 
 #### Showers with no rate estimate
 

@@ -38,7 +38,13 @@ ShowerDef.decay_source):
     (~1.6x typical error) -- an approximation, not a measurement.
 
 Only the variable/outburst-only showers (no baseline ZHR) remain
-without a rate estimate. See scripts/build_shower_catalog.py's docstring
+without a rate estimate.
+
+Independently of those loglinear decay rates, a few showers also carry an
+activity-profile SHAPE (profile_k/l/c) from Moorhead, Campbell-Brown &
+Brown 2024, NASA MEO Report-13 (NTRS 20240005599), fitted to 20 years of
+CMOR radar data -- used by activity.py's "moorhead2024" profile,
+ignored by its default "loglinear" one. See scripts/build_shower_catalog.py's docstring
 for exact sources, method, and citations.
 
 Radiant RA/Dec are fixed at their peak-epoch position (not drift-corrected
@@ -69,6 +75,14 @@ class ShowerDef:
     b_rise: float | None = None
     b_decline: float | None = None
     decay_source: str | None = None  # "gmn", "jenniskens1994", or "imo_activity_estimate"
+    # Moorhead et al. 2024 radar activity-profile shape (see activity.py):
+    # k = mean ln-rate per degree, l = asymmetry in (-1, 1), c = peak
+    # roundness (0 == asymmetric Laplace). Only set for the showers where
+    # that fit is used; None otherwise.
+    profile_k: float | None = None
+    profile_l: float | None = None
+    profile_c: float | None = None
+    profile_source: str | None = None  # "moorhead2024" when set
 
     @property
     def decay_rate_estimated(self) -> bool:
@@ -79,12 +93,21 @@ class ShowerDef:
         return self.decay_source == "imo_activity_estimate"
 
     @property
+    def has_radar_profile(self) -> bool:
+        """True if the Moorhead et al. 2024 radar profile shape is available."""
+        return None not in (self.profile_k, self.profile_l, self.profile_c)
+
+    @property
     def has_rate_data(self) -> bool:
         """False if any of ZHR/population-index/decay-rate is missing --
         a rate estimate needs all four, not just a ZHR. In practice only
         the variable/outburst-only showers (no baseline ZHR) lack one.
         """
         return None not in (self.peak_zhr, self.population_index, self.b_rise, self.b_decline)
+
+
+def _opt_float(s: str) -> float | None:
+    return float(s) if s else None
 
 
 def _load() -> list[ShowerDef]:
@@ -112,6 +135,10 @@ def _load() -> list[ShowerDef]:
                     b_rise=float(row["b_rise"]) if row["b_rise"] else None,
                     b_decline=float(row["b_decline"]) if row["b_decline"] else None,
                     decay_source=row["decay_source"] or None,
+                    profile_k=_opt_float(row["profile_k"]),
+                    profile_l=_opt_float(row["profile_l"]),
+                    profile_c=_opt_float(row["profile_c"]),
+                    profile_source=row["profile_source"] or None,
                 )
             )
     return showers

@@ -5,6 +5,7 @@ import sys
 from datetime import datetime, timezone
 
 from . import localtime
+from .activity import DEFAULT_PROFILE, PROFILES
 from .catalog import SHOWERS
 from .forecast import RateEstimate, estimate_all_showers, estimate_shower_rate, next_shower
 
@@ -46,6 +47,8 @@ def _print_estimate(e: RateEstimate, tz) -> None:
     print(f"  days from peak:      {e.days_from_peak:+.1f}")
     if e.zhr_effective is not None:
         print(f"  effective ZHR:       {e.zhr_effective:.1f}")
+        shape = "NASA MEO 2024 radar shape" if e.radar_profile_used else "log-linear decay"
+        print(f"  activity profile:    {e.profile} ({shape})")
     print(f"  radiant altitude:    {e.radiant_alt_deg:.1f}° (az {e.radiant_az_deg:.1f}°)")
     print(f"  sky brightness:      {_bortle_str(e)}")
     print(f"  moon:                {_moon_str(e)}")
@@ -145,6 +148,17 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Estimate a single named shower, or 'all' for every active shower (default: the next upcoming shower)",
     )
+    parser.add_argument(
+        "--profile",
+        choices=PROFILES,
+        default=DEFAULT_PROFILE,
+        help=(
+            "Activity-profile model for how ZHR rises/falls around peak: "
+            "'moorhead2024' uses the NASA MEO 2024 radar-fitted shape where available "
+            "(Moorhead et al., NTRS 20240005599), 'loglinear' the original log-linear decay "
+            f"for every shower (default: {DEFAULT_PROFILE})"
+        ),
+    )
     parser.add_argument("--list-showers", action="store_true", help="List known showers and exit")
     return parser
 
@@ -157,7 +171,9 @@ def main(argv: list[str] | None = None) -> None:
         for s in SHOWERS:
             if s.has_rate_data:
                 zhr_str = f"ZHR {s.peak_zhr:.0f}"
-                if s.decay_rate_estimated:
+                if s.has_radar_profile and args.profile == "moorhead2024":
+                    zhr_str += " (radar activity profile)"
+                elif s.decay_rate_estimated:
                     zhr_str += " (estimated decay rate)"
             elif s.peak_zhr is not None:
                 zhr_str = f"ZHR {s.peak_zhr:.0f}, but no rate estimate (no decay-rate data)"
@@ -177,7 +193,8 @@ def main(argv: list[str] | None = None) -> None:
 
     year_start = datetime(args.year, 1, 1, tzinfo=timezone.utc) if args.year is not None else None
     kwargs = dict(
-        bortle=args.bortle, sqm=args.sqm, moon_illumination_pct=args.moon_illumination, reference=year_start
+        bortle=args.bortle, sqm=args.sqm, moon_illumination_pct=args.moon_illumination, reference=year_start,
+        profile=args.profile,
     )
     tz, _ = localtime.zone_at(args.lat, args.lon)
 

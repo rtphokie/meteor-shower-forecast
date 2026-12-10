@@ -1,0 +1,594 @@
+{
+  "primary": {
+    "LYR": {
+      "records": 2882,
+      "meteors": 11928,
+      "observers": 539,
+      "years": "1988-2007 (20 with data)",
+      "lnL": {
+        "loglinear": 7113.1,
+        "moorhead2024": 7610.4
+      },
+      "dlnL": 497.3,
+      "dlnL_ci95": [
+        332.8,
+        676.9
+      ],
+      "frac_boot_moorhead_better": 1.0,
+      "deviance_per_record": {
+        "loglinear": 2.356,
+        "moorhead2024": 2.011
+      },
+      "background_zhr": {
+        "loglinear": 4.32,
+        "moorhead2024": 3.21
+      },
+      "dlnL_no_background": 20241.4,
+      "by_zone": {
+        "before peak, tail": {
+          "records": 817,
+          "meteors": 1991,
+          "dlnL": 38.5
+        },
+        "before peak, near": {
+          "records": 969,
+          "meteors": 5756,
+          "dlnL": -13.3
+        },
+        "after peak, near": {
+          "records": 609,
+          "meteors": 3393,
+          "dlnL": 365.0
+        },
+        "after peak, tail": {
+          "records": 487,
+          "meteors": 788,
+          "dlnL": 107.1
+        }
+      },
+      "peak_offset_scan": {
+        "loglinear": {
+          "shift_deg": 0.1,
+          "lnL": 7258.4
+        },
+        "moorhead2024": {
+          "shift_deg": -0.1,
+          "lnL": 7618.1
+        },
+        "dlnL_at_best_shifts": 359.7
+      }
+    },
+    "SDA": {
+      "records": 6888,
+      "meteors": 13079,
+      "observers": 635,
+      "years": "1988-2007 (20 with data)",
+      "lnL": {
+        "loglinear": 1327.0,
+        "moorhead2024": 1573.6
+      },
+      "dlnL": 246.6,
+      "dlnL_ci95": [
+        127.0,
+        348.0
+      ],
+      "frac_boot_moorhead_better": 1.0,
+      "deviance_per_record": {
+        "loglinear": 1.953,
+        "moorhead2024": 1.881
+      },
+      "background_zhr": {
+        "loglinear": 1.06,
+        "moorhead2024": 1.21
+      },
+      "dlnL_no_background": -148.2,
+      "by_zone": {
+        "before peak, tail": {
+          "records": 980,
+          "meteors": 1458,
+          "dlnL": -4.0
+        },
+        "before peak, near": {
+          "records": 1013,
+          "meteors": 5126,
+          "dlnL": 176.3
+        },
+        "after peak, near": {
+          "records": 749,
+          "meteors": 2371,
+          "dlnL": 56.7
+        },
+        "after peak, tail": {
+          "records": 4146,
+          "meteors": 4124,
+          "dlnL": 17.5
+        }
+      },
+      "peak_offset_scan": {
+        "loglinear": {
+          "shift_deg": -2.3,
+          "lnL": 1894.4
+        },
+        "moorhead2024": {
+          "shift_deg": -1.7,
+          "lnL": 1775.8
+        },
+        "dlnL_at_best_shifts": -118.6
+      }
+    }
+  },
+  "exploratory": {
+    "QUA": {
+      "records": 1943,
+      "meteors": 39038,
+      "observers": 326,
+      "years": "1988-2007 (20 with data)",
+      "lnL": {
+        "loglinear": 95347.2,
+        "moorhead2024": 94842.4
+      },
+      "dlnL": -504.8,
+      "dlnL_ci95": [
+        -734.6,
+        -299.0
+      ],
+      "frac_boot_moorhead_better": 0.0,
+      "deviance_per_record": {
+        "loglinear": 6.358,
+        "moorhead2024": 6.877
+      },
+      "background_zhr": {
+        "loglinear": 2.74,
+        "moorhead2024": 1.68
+      },
+      "dlnL_no_background": 126.3,
+      "by_zone": {
+        "before peak, tail": {
+          "records": 500,
+          "meteors": 2665,
+          "dlnL": -310.3
+        },
+        "before peak, near": {
+          "records": 582,
+          "meteors": 17146,
+          "dlnL": -52.8
+        },
+        "after peak, near": {
+          "records": 589,
+          "meteors": 17357,
+          "dlnL": -25.4
+        },
+        "after peak, tail": {
+          "records": 272,
+          "meteors": 1870,
+          "dlnL": -116.3
+        }
+      }
+    },
+    "ETA": {
+      "records": 735,
+      "meteors": 9122,
+      "observers": 135,
+      "years": "1988-2007 (20 with data)",
+      "lnL": {
+        "loglinear": 16122.3,
+        "moorhead2024": 16118.0
+      },
+      "dlnL": -4.3,
+      "dlnL_ci95": [
+        -7.6,
+        0.4
+      ],
+      "frac_boot_moorhead_better": 0.033,
+      "deviance_per_record": {
+        "loglinear": 2.851,
+        "moorhead2024": 2.863
+      },
+      "background_zhr": {
+        "loglinear": 1.88,
+        "moorhead2024": 2.3
+      },
+      "dlnL_no_background": -14.7,
+      "by_zone": {
+        "before peak, tail": {
+          "records": 121,
+          "meteors": 448,
+          "dlnL": -0.4
+        },
+        "before peak, near": {
+          "records": 279,
+          "meteors": 4313,
+          "dlnL": -2.8
+        },
+        "after peak, near": {
+          "records": 239,
+          "meteors": 3813,
+          "dlnL": -1.8
+        },
+        "after peak, tail": {
+          "records": 96,
+          "meteors": 548,
+          "dlnL": 0.7
+        }
+      }
+    },
+    "CAP": {
+      "records": 17780,
+      "meteors": 16108,
+      "observers": 1005,
+      "years": "1988-2007 (20 with data)",
+      "lnL": {
+        "loglinear": -13232.9,
+        "moorhead2024": -13282.6
+      },
+      "dlnL": -49.7,
+      "dlnL_ci95": [
+        -114.1,
+        19.2
+      ],
+      "frac_boot_moorhead_better": 0.093,
+      "deviance_per_record": {
+        "loglinear": 1.223,
+        "moorhead2024": 1.229
+      },
+      "background_zhr": {
+        "loglinear": 1.1,
+        "moorhead2024": 1.2
+      },
+      "dlnL_no_background": -2652.3,
+      "by_zone": {
+        "before peak, tail": {
+          "records": 4214,
+          "meteors": 3575,
+          "dlnL": -19.8
+        },
+        "before peak, near": {
+          "records": 2136,
+          "meteors": 3577,
+          "dlnL": -7.8
+        },
+        "after peak, near": {
+          "records": 1897,
+          "meteors": 2877,
+          "dlnL": -10.6
+        },
+        "after peak, tail": {
+          "records": 9533,
+          "meteors": 6079,
+          "dlnL": -11.4
+        }
+      }
+    },
+    "PER": {
+      "records": 25993,
+      "meteors": 310193,
+      "observers": 1769,
+      "years": "1988-2007 (15 with data)",
+      "lnL": {
+        "loglinear": 564189.9,
+        "moorhead2024": 561768.6
+      },
+      "dlnL": -2421.3,
+      "dlnL_ci95": [
+        -2920.8,
+        -1899.3
+      ],
+      "frac_boot_moorhead_better": 0.0,
+      "deviance_per_record": {
+        "loglinear": 3.713,
+        "moorhead2024": 3.899
+      },
+      "background_zhr": {
+        "loglinear": 8.02,
+        "moorhead2024": 8.72
+      },
+      "dlnL_no_background": -32761.3,
+      "by_zone": {
+        "before peak, tail": {
+          "records": 13889,
+          "meteors": 106180,
+          "dlnL": -45.6
+        },
+        "before peak, near": {
+          "records": 4223,
+          "meteors": 90007,
+          "dlnL": -235.8
+        },
+        "after peak, near": {
+          "records": 3341,
+          "meteors": 77764,
+          "dlnL": -245.6
+        },
+        "after peak, tail": {
+          "records": 4540,
+          "meteors": 36242,
+          "dlnL": -1894.3
+        }
+      }
+    },
+    "ORI": {
+      "records": 3858,
+      "meteors": 26974,
+      "observers": 534,
+      "years": "1988-2005 (18 with data)",
+      "lnL": {
+        "loglinear": 32770.2,
+        "moorhead2024": 32804.7
+      },
+      "dlnL": 34.6,
+      "dlnL_ci95": [
+        -2.6,
+        67.9
+      ],
+      "frac_boot_moorhead_better": 0.967,
+      "deviance_per_record": {
+        "loglinear": 2.678,
+        "moorhead2024": 2.66
+      },
+      "background_zhr": {
+        "loglinear": 2.14,
+        "moorhead2024": 1.6
+      },
+      "dlnL_no_background": 438.6,
+      "by_zone": {
+        "before peak, tail": {
+          "records": 957,
+          "meteors": 3217,
+          "dlnL": -8.8
+        },
+        "before peak, near": {
+          "records": 873,
+          "meteors": 8014,
+          "dlnL": 11.2
+        },
+        "after peak, near": {
+          "records": 1090,
+          "meteors": 11836,
+          "dlnL": 9.3
+        },
+        "after peak, tail": {
+          "records": 938,
+          "meteors": 3907,
+          "dlnL": 22.9
+        }
+      }
+    },
+    "STA": {
+      "records": 6186,
+      "meteors": 7484,
+      "observers": 463,
+      "years": "1988-2007 (18 with data)",
+      "lnL": {
+        "loglinear": -4081.3,
+        "moorhead2024": -4113.2
+      },
+      "dlnL": -31.9,
+      "dlnL_ci95": [
+        -59.6,
+        -16.3
+      ],
+      "frac_boot_moorhead_better": 0.0,
+      "deviance_per_record": {
+        "loglinear": 1.346,
+        "moorhead2024": 1.356
+      },
+      "background_zhr": {
+        "loglinear": 1.1,
+        "moorhead2024": 1.38
+      },
+      "dlnL_no_background": -1255.7,
+      "by_zone": {
+        "before peak, tail": {
+          "records": 3027,
+          "meteors": 3439,
+          "dlnL": -18.6
+        },
+        "before peak, near": {
+          "records": 734,
+          "meteors": 1547,
+          "dlnL": -8.2
+        },
+        "after peak, near": {
+          "records": 660,
+          "meteors": 1178,
+          "dlnL": -0.4
+        },
+        "after peak, tail": {
+          "records": 1765,
+          "meteors": 1320,
+          "dlnL": -4.8
+        }
+      }
+    },
+    "GEM": {
+      "records": 5817,
+      "meteors": 148471,
+      "observers": 633,
+      "years": "1988-2007 (20 with data)",
+      "lnL": {
+        "loglinear": 368285.5,
+        "moorhead2024": 366982.4
+      },
+      "dlnL": -1303.1,
+      "dlnL_ci95": [
+        -1659.6,
+        -1038.6
+      ],
+      "frac_boot_moorhead_better": 0.0,
+      "deviance_per_record": {
+        "loglinear": 8.736,
+        "moorhead2024": 9.184
+      },
+      "background_zhr": {
+        "loglinear": 0.0,
+        "moorhead2024": 0.0
+      },
+      "dlnL_no_background": -1303.1,
+      "by_zone": {
+        "before peak, tail": {
+          "records": 1871,
+          "meteors": 27169,
+          "dlnL": -647.6
+        },
+        "before peak, near": {
+          "records": 2172,
+          "meteors": 78269,
+          "dlnL": -312.3
+        },
+        "after peak, near": {
+          "records": 1368,
+          "meteors": 40652,
+          "dlnL": -202.0
+        },
+        "after peak, tail": {
+          "records": 406,
+          "meteors": 2381,
+          "dlnL": -141.3
+        }
+      }
+    },
+    "URS": {
+      "records": 513,
+      "meteors": 1358,
+      "observers": 115,
+      "years": "1988-2006 (18 with data)",
+      "lnL": {
+        "loglinear": 384.9,
+        "moorhead2024": 396.8
+      },
+      "dlnL": 12.0,
+      "dlnL_ci95": [
+        -6.3,
+        39.1
+      ],
+      "frac_boot_moorhead_better": 0.873,
+      "deviance_per_record": {
+        "loglinear": 2.264,
+        "moorhead2024": 2.217
+      },
+      "background_zhr": {
+        "loglinear": 3.22,
+        "moorhead2024": 3.07
+      },
+      "dlnL_no_background": 1374.0,
+      "by_zone": {
+        "before peak, tail": {
+          "records": 220,
+          "meteors": 328,
+          "dlnL": -0.8
+        },
+        "before peak, near": {
+          "records": 70,
+          "meteors": 433,
+          "dlnL": 13.8
+        },
+        "after peak, near": {
+          "records": 88,
+          "meteors": 329,
+          "dlnL": -0.8
+        },
+        "after peak, tail": {
+          "records": 135,
+          "meteors": 268,
+          "dlnL": -0.2
+        }
+      }
+    }
+  },
+  "sensitivity_strict_cuts": {
+    "LYR": {
+      "records": 1230,
+      "meteors": 5737,
+      "observers": 251,
+      "years": "1988-2007 (20 with data)",
+      "lnL": {
+        "loglinear": 4043.4,
+        "moorhead2024": 4357.6
+      },
+      "dlnL": 314.2,
+      "dlnL_ci95": [
+        182.9,
+        478.5
+      ],
+      "frac_boot_moorhead_better": 1.0,
+      "deviance_per_record": {
+        "loglinear": 2.646,
+        "moorhead2024": 2.136
+      },
+      "background_zhr": {
+        "loglinear": 3.97,
+        "moorhead2024": 2.94
+      },
+      "dlnL_no_background": 10562.8,
+      "by_zone": {
+        "before peak, tail": {
+          "records": 390,
+          "meteors": 1114,
+          "dlnL": 10.8
+        },
+        "before peak, near": {
+          "records": 365,
+          "meteors": 2677,
+          "dlnL": -8.3
+        },
+        "after peak, near": {
+          "records": 233,
+          "meteors": 1516,
+          "dlnL": 247.2
+        },
+        "after peak, tail": {
+          "records": 242,
+          "meteors": 430,
+          "dlnL": 64.5
+        }
+      }
+    },
+    "SDA": {
+      "records": 2262,
+      "meteors": 6396,
+      "observers": 210,
+      "years": "1988-2007 (20 with data)",
+      "lnL": {
+        "loglinear": 3295.3,
+        "moorhead2024": 3437.2
+      },
+      "dlnL": 142.0,
+      "dlnL_ci95": [
+        65.7,
+        235.1
+      ],
+      "frac_boot_moorhead_better": 1.0,
+      "deviance_per_record": {
+        "loglinear": 2.423,
+        "moorhead2024": 2.298
+      },
+      "background_zhr": {
+        "loglinear": 0.77,
+        "moorhead2024": 1.08
+      },
+      "dlnL_no_background": -29.4,
+      "by_zone": {
+        "before peak, tail": {
+          "records": 305,
+          "meteors": 669,
+          "dlnL": -6.7
+        },
+        "before peak, near": {
+          "records": 346,
+          "meteors": 2827,
+          "dlnL": 110.6
+        },
+        "after peak, near": {
+          "records": 221,
+          "meteors": 1064,
+          "dlnL": 33.7
+        },
+        "after peak, tail": {
+          "records": 1390,
+          "meteors": 1836,
+          "dlnL": 4.3
+        }
+      }
+    }
+  }
+}

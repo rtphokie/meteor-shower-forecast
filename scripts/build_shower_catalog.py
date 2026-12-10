@@ -68,6 +68,16 @@ decay_source column):
 The variable/outburst-only showers (ZHR "Var") have no baseline ZHR to
 decay from, so they still get no rate estimate.
 
+Separately, MOORHEAD_2024_PROFILES adds an activity-profile SHAPE for a
+few showers (the CSV's profile_k/profile_l/profile_c/profile_source
+columns), from Table 3 of:
+  Moorhead, A.V.; Campbell-Brown, M.D.; Brown, P.G. 2024, "The Activity
+    Profiles and Peak Flux of Radar Meteor Showers", NASA Meteoroid
+    Environment Office, OSMA/MEO/Report-13 (NTRS 20240005599).
+These don't replace b_rise/b_decline (kept as-is, so the "loglinear" profile
+in activity.py is unchanged); they're used only by the "moorhead2024"
+profile. See MOORHEAD_2024_PROFILES for which showers and why.
+
 Per the IAU MDC's own citation request, work using its parent-body data
 should also cite:
   Jenniskens, P.; Jopek, T.J.; Janches, D.; Hajdukova, M.; Kokhirova, G.I.;
@@ -211,6 +221,38 @@ JENNISKENS_1994_DECAY_RATES = {
     "ACE": 0.18,
 }
 
+# Moorhead et al. 2024 (NASA MEO Report-13) Table 3 radar profile fits,
+# code: (fit, lambda0, k, ell, c, lambda_pk, SNR). k/ell/c define the
+# GLD4 shape (activity.py); c = 0 marks the report's asymmetric-Laplace
+# ("L") fits, and ell = 0 its symmetric ("s") ones. lambda0/lambda_pk/SNR
+# are kept for reference only -- the profile is centred on IMO's visual
+# peak, not CMOR's (see activity.py).
+#
+# The report fits 38 showers, 15 of them on this catalog's IMO list. Only
+# these five are used:
+#   - ARI, SDA: strong radar signal (SNR > 15), tight uncertainties, and a
+#     rounded GLD4 peak (c ~ 1.5) that the loglinear double exponential
+#     can't represent.
+#   - NOO, GUM: loglinear rates are only an IMO-activity-period estimate;
+#     this is a measurement (GUM's is weak -- SNR 1.8, k +-28%, c +-52% --
+#     but still preferred to an estimate).
+#   - LYR: GMN's decline (Bm = 4.62/day, i.e. ZHR 18 -> ~0.5 within 8h)
+#     is implausibly steep against IMO's Apr 14-30 activity; CMOR fits a
+#     symmetric k = 2.30 +- 0.55 (~0.98/day in log10 terms).
+# Deliberately NOT used despite a non-Laplace fit: CAP (k = 0.33 +- 0.38,
+# c = 1.5 +- 2.9), DSX (k = 1.4 +- 2.0), STA (SNR 1.7, k = 0.38 +- 0.57)
+# -- too poorly constrained to beat GMN's optical fits. The remaining
+# overlapping showers (QUA, ETA, PER, ORI, LMI, GEM, URS) are Laplace in
+# the report and broadly agree with GMN, so they keep GMN's rates.
+MOORHEAD_2024_PROFILES = {
+    "ARI": ("Ga1", 77.51, 0.282, -0.276, 1.51, 79.026, 15.2),
+    "SDA": ("Ga1", 123.10, 0.321, -0.321, 1.51, 124.673, 15.6),
+    "NOO": ("La1", 247.80, 0.099, 0.208, 0.0, 247.80, 5.2),
+    "GUM": ("Gs1", 297.328, 1.45, 0.0, 23.5, 297.33, 1.8),
+    "LYR": ("Ls1", 32.484, 2.30, 0.0, 0.0, 32.484, 2.8),
+}
+PROFILE_SOURCE_MOORHEAD = "moorhead2024"
+
 # Activity period (start, end) as (month, day) per code, transcribed from
 # the "Activity" column of the same IMO Table 5. Start before the peak
 # month means the previous year (QUA); end before it, the next (COM).
@@ -347,6 +389,13 @@ def _decay_rates(
     return (*estimate_decay_from_activity(code, peak_dt, zhr, edge_log_zhr), DECAY_SOURCE_ESTIMATED)
 
 
+def _radar_profile_columns(code: str) -> dict[str, object]:
+    if code not in MOORHEAD_2024_PROFILES:
+        return dict(profile_k="", profile_l="", profile_c="", profile_source="")
+    _, _, k, ell, c, _, _ = MOORHEAD_2024_PROFILES[code]
+    return dict(profile_k=k, profile_l=ell, profile_c=c, profile_source=PROFILE_SOURCE_MOORHEAD)
+
+
 def build() -> None:
     _download(MDC_URL, CACHE_PATH)
     mdc_rows = _parse_mdc_rows(CACHE_PATH)
@@ -374,6 +423,7 @@ def build() -> None:
             b_rise=b_rise if b_rise is not None else "",
             b_decline=b_decline if b_decline is not None else "",
             decay_source=decay_source,
+            **_radar_profile_columns(code),
         ))
 
     out_rows.sort(key=lambda r: (r["peak_month"], r["peak_day"]))
@@ -383,6 +433,7 @@ def build() -> None:
         "name", "iau_code", "iau_number", "radiant_ra_deg", "radiant_dec_deg",
         "peak_month", "peak_day", "peak_hour_utc", "parent_body",
         "peak_zhr", "population_index", "b_rise", "b_decline", "decay_source",
+        "profile_k", "profile_l", "profile_c", "profile_source",
     ]
     with OUT_PATH.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -392,10 +443,12 @@ def build() -> None:
     with_rate = sum(1 for r in out_rows if r["b_rise"] != "")
     estimated = sum(1 for r in out_rows if r["decay_source"] == DECAY_SOURCE_ESTIMATED)
     with_parent = sum(1 for r in out_rows if r["parent_body"])
+    with_radar = sum(1 for r in out_rows if r["profile_source"])
     print(
         f"wrote {len(out_rows)} showers to {OUT_PATH} "
         f"({with_rate} with a full rate estimate, {estimated} of those from an "
-        f"estimated decay rate; {with_parent} with a known parent body)"
+        f"estimated decay rate; {with_radar} with a Moorhead 2024 radar profile; "
+        f"{with_parent} with a known parent body)"
     )
 
 

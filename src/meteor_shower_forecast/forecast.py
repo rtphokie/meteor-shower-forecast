@@ -2,8 +2,10 @@
 
 Combines, for a given shower, coordinates, and time:
 
-  1. the shower's day-decayed effective ZHR (IMO/NASA-MEO-style asymmetric
-     log-linear decay around peak date),
+  1. the shower's day-decayed effective ZHR, from a selectable activity
+     profile (activity.py): the default "loglinear" uses an asymmetric
+     log-linear decay around peak date throughout; "moorhead2024" swaps in
+     the NASA MEO 2024 radar-fitted profile shape where one is available,
   2. the radiant's actual altitude above the observer's local horizon at
      that specific place and moment -- topocentric, so it changes
      continuously through the night as Earth rotates the fixed celestial
@@ -51,6 +53,7 @@ from datetime import datetime, timedelta, timezone
 import bortlefinder
 
 from . import astro
+from .activity import DEFAULT_PROFILE, active_half_window, loglinear_factor, shower_zhr, uses_radar_profile
 from .catalog import SHOWERS, ShowerDef, find_shower
 from .skybrightness import moon_delta_mag
 
@@ -104,18 +107,37 @@ class RateEstimate:
     lm_factor: float | None
     estimated_rate_per_hour: float | None
     notes: list[str]
+    profile: str = DEFAULT_PROFILE  # activity profile model used (see activity.py)
+    radar_profile_used: bool = False  # True if the Moorhead 2024 radar shape was applied
 
 
 def effective_zhr(peak_zhr: float, days_from_peak: float, b_rise: float, b_decline: float) -> float:
-    """IMO/NASA-MEO-style asymmetric log-linear decay: ZHR(t) = peak_zhr * 10^(-B*|t|).
+    """Asymmetric log-linear decay: ZHR(t) = peak_zhr * 10^(-B*|t|).
 
     b_rise applies before peak, b_decline at/after peak -- real showers
     typically rise faster approaching peak than they decline afterward.
+    This is the "loglinear" activity profile; see shower_zhr_at for one that
+    honours the profile selection.
     """
     if peak_zhr <= 0:
         return 0.0
-    b = b_rise if days_from_peak < 0 else b_decline
-    return peak_zhr * (10 ** (-b * abs(days_from_peak)))
+    return peak_zhr * loglinear_factor(days_from_peak, b_rise, b_decline)
+
+
+def shower_zhr_at(shower: ShowerDef | str, when_utc: datetime, profile: str = DEFAULT_PROFILE) -> float | None:
+    """Model ZHR of `shower` at `when_utc` (nearest annual peak) under the
+    given activity profile -- no observer geometry or sky brightness, i.e.
+    directly comparable to observed ZHR profiles (e.g. IMO VMDB/live ZHR
+    graphs). None if the shower has no rate data.
+    """
+    if isinstance(shower, str):
+        shower = find_shower(shower)
+    if not shower.has_rate_data:
+        return None
+    if when_utc.tzinfo is None:
+        when_utc = when_utc.replace(tzinfo=timezone.utc)
+    _, days_from_peak = astro.resolve_nearest_peak(shower.peak_month, shower.peak_day, shower.peak_hour_utc, when_utc)
+    return shower_zhr(shower, days_from_peak, profile)
 
 
 def meaningful_activity_half_window(peak_zhr: float, b_rise: float, b_decline: float, floor: float = ZHR_DECAY_FLOOR) -> float:
@@ -131,6 +153,15 @@ def meaningful_activity_half_window(peak_zhr: float, b_rise: float, b_decline: f
     return math.log10(peak_zhr / floor) / b_min
 
 
+def _activity_half_window(shower: ShowerDef, profile: str) -> float:
+    """Search half-window: closed form for the loglinear decay (unchanged
+    from before the radar profile existed, so loglinear results reproduce
+    exactly), a numeric scan for the radar profile shape."""
+    if uses_radar_profile(shower, profile):
+        return active_half_window(shower, ZHR_DECAY_FLOOR, profile, _SEARCH_MAX_HALF_WINDOW_DAYS)
+    return meaningful_activity_half_window(shower.peak_zhr, shower.b_rise, shower.b_decline)
+
+
 _SUN_ALT_DARK_DEG = -18.0  # astronomical twilight -- matches the fully-dark-sky assumption baked into Bortle/SQM
 _SEARCH_STEP = timedelta(minutes=15)
 _SEARCH_MAX_HALF_WINDOW_DAYS = 30.0
@@ -138,7 +169,13 @@ _SEARCH_MIN_HALF_WINDOW_DAYS = 0.5  # always search at least +-12h, even for a f
 
 
 def _raw_rate(
-    shower: ShowerDef, lat: float, lon: float, when_utc: datetime, site_sqm: float, moon_illumination_pct: float
+    shower: ShowerDef,
+    lat: float,
+    lon: float,
+    when_utc: datetime,
+    site_sqm: float,
+    moon_illumination_pct: float,
+    profile: str = DEFAULT_PROFILE,
 ) -> float:
     """The core rate formula, stripped of notes/rounding -- shared by the
     detailed estimate below and the best-observing-time search, so the two
@@ -147,7 +184,7 @@ def _raw_rate(
     _, days_from_peak = astro.resolve_nearest_peak(
         shower.peak_month, shower.peak_day, shower.peak_hour_utc, when_utc
     )
-    zhr_eff = effective_zhr(shower.peak_zhr, days_from_peak, shower.b_rise, shower.b_decline)
+    zhr_eff = shower_zhr(shower, days_from_peak, profile)
     radiant_alt, _ = astro.alt_az(shower.radiant_ra_deg, shower.radiant_dec_deg, lat, lon, when_utc)
     if radiant_alt <= -HORIZON_DIP_DEG or zhr_eff <= 0:
         return 0.0
@@ -166,6 +203,7 @@ def _search_best_observing_time(
     site_sqm: float,
     moon_illumination_pct: float | None,
     reference: datetime,
+    profile: str = DEFAULT_PROFILE,
 ) -> tuple[datetime, bool]:
     """Grid-search the shower's active window for the datetime that
     maximizes the estimated rate at (lat, lon).
@@ -186,7 +224,7 @@ def _search_best_observing_time(
     peak_dt, _ = astro.next_peak(shower.peak_month, shower.peak_day, shower.peak_hour_utc, reference)
     half_window_days = min(
         _SEARCH_MAX_HALF_WINDOW_DAYS,
-        max(_SEARCH_MIN_HALF_WINDOW_DAYS, meaningful_activity_half_window(shower.peak_zhr, shower.b_rise, shower.b_decline)),
+        max(_SEARCH_MIN_HALF_WINDOW_DAYS, _activity_half_window(shower, profile)),
     )
     start = max(reference, peak_dt - timedelta(days=half_window_days))
     end = peak_dt + timedelta(days=half_window_days)
@@ -201,7 +239,7 @@ def _search_best_observing_time(
         if sun_alt < _SUN_ALT_DARK_DEG:
             found_dark = True
             moon_pct = moon_illumination_pct if moon_illumination_pct is not None else astro.moon_illumination_pct(t)
-            rate = _raw_rate(shower, lat, lon, t, site_sqm, moon_pct)
+            rate = _raw_rate(shower, lat, lon, t, site_sqm, moon_pct, profile)
             if rate > best_rate:
                 best_rate, best_dt = rate, t
         elif sun_alt < fallback_sun_alt:
@@ -221,6 +259,7 @@ def estimate_shower_rate(
     sqm: float | None = None,
     moon_illumination_pct: float | None = None,
     reference: datetime | None = None,
+    profile: str = DEFAULT_PROFILE,
 ) -> RateEstimate:
     """Estimate the realistic per-hour meteor rate a naked-eye observer at
     (lat, lon) would see from a specific shower at a specific time.
@@ -244,6 +283,9 @@ def estimate_shower_rate(
     If `moon_illumination_pct` is omitted, it is computed automatically
     from `when_utc` (see astro.moon_illumination_pct) rather than ignored;
     pass 0 explicitly to disregard moonlight entirely.
+
+    `profile` selects the activity-profile model ("loglinear", the
+    default, or "moorhead2024") -- see activity.py.
     """
     if bortle is not None and sqm is not None:
         raise ValueError("Pass at most one of bortle= or sqm=")
@@ -273,7 +315,7 @@ def estimate_shower_rate(
             when_utc, _ = astro.next_peak(shower.peak_month, shower.peak_day, shower.peak_hour_utc, reference)
         else:
             when_utc, found_dark = _search_best_observing_time(
-                shower, lat, lon, site_sqm, moon_illumination_pct, reference
+                shower, lat, lon, site_sqm, moon_illumination_pct, reference, profile
             )
             when_is_best_time = True
             if not found_dark:
@@ -301,7 +343,9 @@ def estimate_shower_rate(
     rate_at_peak = None
     if when_is_best_time:
         peak_moon_pct = moon_illumination_pct if not moon_illumination_estimated else astro.moon_illumination_pct(peak_dt)
-        rate_at_peak = round(_raw_rate(shower, lat, lon, peak_dt, site_sqm, peak_moon_pct), 1)
+        rate_at_peak = round(_raw_rate(shower, lat, lon, peak_dt, site_sqm, peak_moon_pct, profile), 1)
+
+    radar_profile = shower.has_rate_data and uses_radar_profile(shower, profile)
 
     def _bail(**rate_fields) -> RateEstimate:
         return RateEstimate(
@@ -322,6 +366,8 @@ def estimate_shower_rate(
             moon_illumination_pct=round(moon_illumination_pct, 1),
             moon_illumination_estimated=moon_illumination_estimated,
             notes=notes,
+            profile=profile,
+            radar_profile_used=radar_profile,
             **rate_fields,
         )
 
@@ -333,8 +379,8 @@ def estimate_shower_rate(
         )
         return _bail(zhr_effective=None, limiting_magnitude=None, lm_factor=None, estimated_rate_per_hour=None)
 
-    zhr_eff = round(effective_zhr(shower.peak_zhr, days_from_peak, shower.b_rise, shower.b_decline), 1)
-    if shower.decay_rate_estimated:
+    zhr_eff = round(shower_zhr(shower, days_from_peak, profile), 1)
+    if shower.decay_rate_estimated and not radar_profile:
         notes.append(
             "activity decay rate is estimated from the shower's IMO activity period, "
             "not measured -- rates away from the peak are approximate"
@@ -418,6 +464,7 @@ def estimate_all_showers(
     moon_illumination_pct: float | None = None,
     reference: datetime | None = None,
     active_only: bool = True,
+    profile: str = DEFAULT_PROFILE,
 ) -> list[RateEstimate]:
     """Estimate every catalog shower's rate, sorted chronologically by peak.
 
@@ -430,7 +477,7 @@ def estimate_all_showers(
     estimates = [
         estimate_shower_rate(
             s, lat, lon, when_utc, bortle=bortle, sqm=sqm,
-            moon_illumination_pct=moon_illumination_pct, reference=reference,
+            moon_illumination_pct=moon_illumination_pct, reference=reference, profile=profile,
         )
         for s in SHOWERS
         if s.has_rate_data
